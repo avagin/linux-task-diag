@@ -56,8 +56,25 @@ static inline bool check_xstate_in_sigframe(struct fxregs_state __user *buf_fx,
 
 	if (fx_sw->xstate_size != fpstate->user_size ||
 	    fx_sw->xfeatures != fpstate->user_xfeatures) {
+		struct xregs_state __user *xbuf = buf;
+		u64 xstate_bv, xfeatures;
 		unsigned int xsize;
-		u64 xfeatures;
+
+		if (get_user(xstate_bv, &xbuf->header.xfeatures))
+			return false;
+
+		/*
+		 * Reject XFD-disabled features present in XCR0 that XRSTOR
+		 * would otherwise ignore when masked out of EDX:EAX, as well
+		 * as any other active features not enabled for the task.
+		 * Features in user_xfeatures but not in fx_sw->xfeatures are
+		 * put into init state by the restore code. Concurrent
+		 * user-space changes after this check cannot affect the kernel
+		 * because the XRSTOR mask is derived from the kernel copy of
+		 * fx_sw.
+		 */
+		if (xstate_bv & ~fpstate->user_xfeatures)
+			return false;
 
 		/* Calculate size of enabled features only. */
 		xfeatures = fx_sw->xfeatures & fpstate->user_xfeatures;
