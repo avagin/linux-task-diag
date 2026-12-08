@@ -1,0 +1,52 @@
+From 12ce559b8c77e192ee5dfa92705c685028f65d39 Mon Sep 17 00:00:00 2001
+From: Andrei Vagin <avagin@google.com>
+Date: Mon, 14 Dec 2026 20:03:09 +0000
+Subject: [PATCH v2 0/3] selftests/mm: a few minor fixes in soft-dirty and mremap tests
+
+This series fixes three issues in the mm selftests:
+
+- __get_smap_entry() only matches VMAs that start at the given address,
+  so softdirty_supported() can fail to find the VmFlags of its test page
+  if the page is merged with an adjacent VMA.
+
+- map_fixed_noreplace and mremap_test don't build with older glibc
+  (MAP_FIXED_NOREPLACE needs 2.28 and MREMAP_DONTUNMAP needs 2.32).
+
+- madv_populate's test_softdirty() fails when THP is enabled and
+  transparent_hugepage/use_zero_page is 0.
+
+Changes in v2:
+- Patch 1: Reworked __get_smap_entry() to find the VMA containing the
+  given address instead of avoiding VMA merging in
+  softdirty_supported() (David Hildenbrand).
+- Patch 2: Explained in the commit message why no Fixes: tag is added.
+
+v1: https://lore.kernel.org/all/20261208234322.886919-1-avagin@google.com/
+
+Cc: Andrew Morton <akpm@linux-foundation.org>
+Cc: David Hildenbrand <david@kernel.org>
+Cc: "Liam R. Howlett" <liam@infradead.org>
+Cc: Vlastimil Babka <vbabka@kernel.org>
+Cc: Mike Rapoport <rppt@kernel.org>
+Cc: Michal Hocko <mhocko@suse.com>
+Cc: Shuah Khan <shuah@kernel.org>
+Cc: Lance Yang <lance.yang@linux.dev>
+Cc: linux-mm@kvack.org
+Cc: linux-kselftest@vger.kernel.org
+
+Andrei Vagin (3):
+  selftests/mm: find the VMA containing an address in __get_smap_entry()
+  selftests/mm: include linux/mman.h in map_fixed_noreplace and
+    mremap_test
+  selftests/mm: disable THP in madv_populate test_softdirty()
+
+ tools/testing/selftests/mm/madv_populate.c    |  7 +++
+ .../testing/selftests/mm/map_fixed_noreplace.c        |  1 +
+ tools/testing/selftests/mm/mremap_test.c      |  1 +
+ tools/testing/selftests/mm/vm_util.c          | 44 +++++++++++--------
+ 4 files changed, 34 insertions(+), 19 deletions(-)
+
+
+base-commit: 36727e33dc6a7655d52370afb22696a0b418d70c
+-- 
+2.56.1.987.g2ec0ab4260-goog
