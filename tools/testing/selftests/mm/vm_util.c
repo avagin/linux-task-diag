@@ -759,18 +759,27 @@ bool check_vmflag_guard(void *addr)
 
 bool softdirty_supported(void)
 {
-	char *addr;
+	char *area, *addr;
 	bool supported = false;
 	const size_t pagesize = getpagesize();
 
+	/*
+	 * Reserve 3 pages with PROT_NONE and map the middle page, so that it
+	 * can't be merged with an adjacent VMA.
+	 */
+	area = mmap(NULL, 3 * pagesize, PROT_NONE,
+		    MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+	if (area == MAP_FAILED)
+		ksft_exit_fail_msg("mmap failed\n");
+
 	/* New mappings are expected to be marked with VM_SOFTDIRTY (sd). */
-	addr = mmap(0, pagesize, PROT_READ | PROT_WRITE,
-		    MAP_ANONYMOUS | MAP_PRIVATE, 0, 0);
+	addr = mmap(area + pagesize, pagesize, PROT_READ | PROT_WRITE,
+		    MAP_ANONYMOUS | MAP_PRIVATE | MAP_FIXED, -1, 0);
 	if (addr == MAP_FAILED)
 		ksft_exit_fail_msg("mmap failed\n");
 
 	supported = check_vmflag(addr, "sd");
-	munmap(addr, pagesize);
+	munmap(area, 3 * pagesize);
 	return supported;
 }
 
